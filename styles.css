@@ -80,3 +80,64 @@ footer { padding-block: 1.5rem; font-size: .8rem; }
   .back-top { justify-self: start; }
 }
 @media(prefers-reduced-motion:reduce) { html { scroll-behavior: auto; } }
+
+/* Each interest opens onto the description behind its door. */
+.interest-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(1rem, 3vw, 3rem);
+}
+.interest-door {
+  --paint: #829bb5;
+  position: relative;
+  isolation: isolate;
+  min-height: 340px;
+  background: #f2e5a5;
+  color: #18191b;
+  border: 7px solid #414248;
+  border-radius: 11rem 11rem .4rem .4rem;
+  perspective: 1000px;
+}
+.interest-door:nth-child(2) { --paint: #a5af8c; }
+.interest-door:nth-child(3) { --paint: #cd8966; }
+.interest-door summary {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  list-style: none;
+  cursor: pointer;
+  border-radius: inherit;
+  background: repeating-linear-gradient(90deg, transparent 0 10px, #0001 11px 12px), var(--paint);
+  box-shadow: inset 0 0 0 5px #0002;
+  transform-origin: left;
+  transition: transform .55s ease;
+}
+.interest-door summary::-webkit-details-marker { display: none; }
+.interest-door summary:focus-visible { outline: 4px solid white; outline-offset: 3px; }
+.door-label {
+  max-width: 90%;
+  padding: .4rem .8rem;
+  background: #fcdf84;
+  color: #201c14;
+  text-align: center;
+  font: 700 clamp(1rem,2vw,1.6rem)/1.2 'DM Sans',Arial,sans-serif;
+  box-shadow: 0 2px 3px #0004;
+}
+.door-handle { position: absolute; right: 12%; top: 68%; width: 2rem; height: .45rem; border-radius: 2rem; background: #f7d675; box-shadow: 0 2px 3px #0006; }
+.interest-door[open] summary { transform: rotateY(-77deg); }
+.interest-door p { margin: 0; padding: 6.5rem 1rem 2rem 28%; font-size: clamp(.9rem,1.35vw,1.1rem); }
+.interest-door[open] p { animation: ink-reveal .5s ease-out both; }
+@keyframes ink-reveal {
+  from { clip-path: circle(0% at 60% 50%); }
+  to { clip-path: circle(100% at 60% 50%); }
+}
+@media(max-width:760px) {
+  .interest-list { grid-template-columns: 1fr; max-width: 26rem; margin-inline: auto; }
+  .interest-door { min-height: 270px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .interest-door summary { transition: none; }
+  .interest-door[open] p { animation: none; }
+}
