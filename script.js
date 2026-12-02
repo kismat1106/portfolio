@@ -1,53 +1,78 @@
-document.querySelector('#year').textContent = new Date().getFullYear();
+const motion = matchMedia('(prefers-reduced-motion: reduce)');
 
-async function animateCover() {
-  const portrait = document.querySelector('.portrait');
-  const image = portrait.querySelector('img');
-  const canvas = portrait.querySelector('canvas');
-  const title = document.querySelector('#title span');
-  const word = title.textContent.toUpperCase();
-  const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  await image.decode();
-
-  // Sample once from the original alpha channel to keep the silhouette transparent.
-  canvas.width = 480;
-  canvas.height = Math.round(canvas.width * image.naturalHeight / image.naturalWidth);
-  canvas.style.objectFit = 'contain';
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
-  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  const particles = [];
-  for (let y = 0; y < canvas.height; y += 3) {
-    for (let x = 0; x < canvas.width; x += 3) {
-      const i = (y * canvas.width + x) * 4;
-      if (pixels[i + 3] < 100) continue;
-      particles.push({
-        x, y, dx: (Math.random() - .5) * 420, dy: (Math.random() - .5) * 300,
-        light: .11 + pixels[i] / 285, size: 1 + Math.random() * 1.35
-      });
-    }
+function setupDialogs() {
+  const jump = document.querySelector('#jump');
+  for (const button of document.querySelectorAll('[data-open]')) {
+    button.addEventListener('click', () => document.getElementById(button.dataset.open).showModal());
   }
-  const start = performance.now();
-  function draw(now) {
-    const elapsed = motion.matches ? 3000 : now - start;
-    const progress = Math.max(0, Math.min(1, (elapsed - 550) / 2000));
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#e4e5ff';
-    const spread = (1 - progress) ** 3;
-    for (const p of particles) {
-      ctx.globalAlpha = p.light * progress;
-      ctx.fillRect(p.x + spread * p.dx, p.y + spread * p.dy, p.size, p.size);
+  document.addEventListener('keydown', event => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      const active = document.querySelector('dialog[open]');
+      active?.close();
+      if (active !== jump) jump.showModal();
     }
-    ctx.globalAlpha = 1;
-    portrait.classList.add('rendered');
-    const resolved = Math.floor(Math.max(0, elapsed - 350) / 150);
-    title.textContent = elapsed < 350 ? '•' : Array.from(word, (letter, i) => {
-      if (i < resolved) return letter;
-      if (i > resolved + 1) return '';
-      return 'KTXYZ'[Math.floor(elapsed / 85 + i) % 5];
-    }).join('');
-    if (progress < 1) requestAnimationFrame(draw);
-  }
-  requestAnimationFrame(draw);
+  });
+  jump.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link) return;
+    jump.close();
+    const section = document.querySelector(link.hash);
+    section.tabIndex = -1;
+    section.focus({ preventScroll: true });
+  });
 }
-animateCover().catch(() => { /* The HTML supplies a static portrait and title. */ });
+
+function setupField() {
+  const hero = document.querySelector('.hero');
+  const canvas = hero.querySelector('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const nodes = Array.from({length: 34}, () => ({
+    x: Math.random(), y: Math.random(), depth: Math.random()
+  }));
+  let dx = 0, dy = 0, frame = 0;
+  function draw() {
+    frame = 0;
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    const scale = Math.min(devicePixelRatio, 2);
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    ctx.scale(scale, scale);
+    ctx.fillStyle = '#818cf8';
+    ctx.strokeStyle = '#818cf83d';
+    const points = nodes.map(n => [n.x * width + dx * n.depth, n.y * height + dy * n.depth]);
+    points.forEach(([x,y], index) => {
+      ctx.fillRect(x,y,2,2);
+      ctx.beginPath();
+      for (const [u,v] of points.slice(index + 1)) {
+        if (Math.hypot(u-x,v-y) > 125) continue;
+        ctx.moveTo(x,y);
+        ctx.lineTo(u,v);
+      }
+      ctx.stroke();
+    });
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+  hero.addEventListener('pointermove', event => {
+    if (motion.matches || event.pointerType === 'touch') return;
+    const box = hero.getBoundingClientRect();
+    dx = 12 * ((event.clientX - box.left) / box.width - .5);
+    dy = 12 * ((event.clientY - box.top) / box.height - .5);
+    schedule();
+  });
+  new ResizeObserver(schedule).observe(hero);
+}
+
+setupDialogs();
+setupField();
+const observer = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    if (!motion.matches) entry.target.classList.add('arrive');
+    observer.unobserve(entry.target);
+  }
+});
+document.querySelectorAll('.card,.community article,.row').forEach(el => observer.observe(el));
